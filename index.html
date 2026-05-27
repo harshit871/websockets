@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSockets Live Test</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            padding: 20px;
+            background-color: #121212;
+            color: #fff;
+        }
+
+        #log {
+            background: #000;
+            padding: 10px;
+            height: 300px;
+            overflow-y: scroll;
+            border: 1px solid #333;
+        }
+
+        .status-on {
+            color: #00ff00
+        }
+
+        .status-off {
+            color: #ff0000
+        }
+    </style>
+</head>
+
+<body>
+    <h1>WebSocket Broadcast Console</h1>
+    <p id="status" class="status-off">CONNECTING...</p>
+
+    <form id="message-form">
+        <input id="message-input" type="text" placeholder="Send cargo" required />
+        <button type="submit">Deploy Message</button>
+    </form>
+
+    <h3>Live Stream Logs:</h3>
+    <pre id="log"></pre>
+
+
+    <script>
+        const statusEl = document.getElementById('status');
+        const log = document.getElementById('log');
+        const form = document.getElementById('message-form');
+        const input = document.getElementById('message-input');
+
+        // 1. Initiate the Handshake
+        const socket = new WebSocket('ws://localhost:8080');
+
+        const appendLog = (label, message) => {
+            const entry = `${new Date().toLocaleTimeString()} ${label} ${message}\n`;
+            log.textContent = entry + log.textContent; // prepending new entry
+
+        }
+
+        // addEventListener is used rather than onopen, onclose and onmessage (properties) because we can
+        // attach multiple event listeners to the same event in case of addEventListener but not for on-ones.
+        socket.addEventListener('open', () => { // remember open fired only once per connection after handshaking is completed
+            statusEl.textContent = 'CONNECTED: ws://localhost:8080';
+            statusEl.className = 'status-on';
+            appendLog('[SYSTEM]', 'Tunnel Established.')
+        });
+
+        socket.addEventListener('close', () => {
+            statusEl.textContent = 'DISCONNECTED';
+            statusEl.className = 'status-off';
+            appendLog('[SYSTEM]', 'Tunnel Collapsed.')
+        });
+
+        socket.addEventListener('message', (e) => { // This event is fired every time the server pushes data to the client.
+            appendLog('[RECEIVED]', e.data)
+        });
+
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+
+            if (socket.readyState !== WebSocket.OPEN) {
+                appendLog('[ERROR]', 'No active tunnel found');
+                return;
+            }
+
+            const msg = input.value.trim();
+            socket.send(msg);
+            appendLog('[SENT]', msg);
+            input.value = '';
+        });
+    </script>
+</body>
+
+</html>
